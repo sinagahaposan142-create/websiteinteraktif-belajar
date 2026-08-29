@@ -1,0 +1,28 @@
+{
+  "name": "@belajargratis/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "db:deploy": "prisma migrate deploy",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:validate": "prisma validate",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@belajargratis/config": "*",
+    "@belajargratis/shared-types": "*",
+    "@prisma/adapter-pg": "7.10.0",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "dotenv": "^17.2.3",
+    "prisma": "7.10.0"
+  },
+  "sideEffects": false
+}

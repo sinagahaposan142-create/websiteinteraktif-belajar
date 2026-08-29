@@ -1,0 +1,17 @@
+{
+  "name": "@belajargratis/logger",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@belajargratis/config": "*",
+    "pino": "10.3.1"
+  },
+  "sideEffects": false
+}
