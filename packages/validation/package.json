@@ -1,0 +1,18 @@
+{
+  "name": "@belajargratis/validation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@belajargratis/shared-types": "*",
+    "@belajargratis/utils": "*",
+    "zod": "4.5.2"
+  },
+  "sideEffects": false
+}

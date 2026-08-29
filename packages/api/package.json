@@ -1,0 +1,19 @@
+{
+  "name": "@belajargratis/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@belajargratis/logger": "*",
+    "@belajargratis/shared-types": "*",
+    "@belajargratis/utils": "*",
+    "@belajargratis/validation": "*"
+  },
+  "sideEffects": false
+}
