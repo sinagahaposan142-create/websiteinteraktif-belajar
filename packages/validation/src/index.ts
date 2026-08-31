@@ -51,5 +51,25 @@ export {
   type LessonSectionInput,
   type MarkProgressInput,
 } from "./learning";
+export {
+  addQuizQuestionSchema,
+  createBankQuestionSchema,
+  createQuizSchema,
+  listBankQuestionsQuerySchema,
+  reorderQuizQuestionsSchema,
+  startAttemptSchema,
+  submitAttemptSchema,
+  updateBankQuestionSchema,
+  updateQuizSchema,
+  type AddQuizQuestionInput,
+  type CreateBankQuestionInput,
+  type CreateQuizInput,
+  type ListBankQuestionsQuery,
+  type ReorderQuizQuestionsInput,
+  type StartAttemptInput,
+  type SubmitAttemptInput,
+  type UpdateBankQuestionInput,
+  type UpdateQuizInput,
+} from "./quiz";
 export { formatValidationIssues, validate } from "./validate";
 export { z } from "zod";

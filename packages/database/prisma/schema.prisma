@@ -46,6 +46,10 @@ model User {
   authoredAssignments Assignment[]      @relation("AssignmentTeacher")
   submissions         Submission[]      @relation("SubmissionStudent")
 
+  authoredQuizzes       Quiz[]         @relation("QuizAuthor")
+  authoredBankQuestions BankQuestion[] @relation("BankQuestionAuthor")
+  quizAttempts          QuizAttempt[]  @relation("QuizAttemptStudent")
+
   @@index([role])
   @@map("users")
 }
@@ -166,6 +170,7 @@ model Class {
   memberships ClassMembership[]
   lessons     Lesson[]
   assignments Assignment[]
+  quizzes     Quiz[]
 
   @@index([teacherId])
   @@index([status])
@@ -198,7 +203,8 @@ model Subject {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  topics Topic[]
+  topics        Topic[]
+  bankQuestions BankQuestion[]
 
   @@map("subjects")
 }
@@ -211,8 +217,9 @@ model Topic {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  categories Category[]
+  subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  categories    Category[]
+  bankQuestions BankQuestion[]
 
   @@unique([subjectId, name])
   @@index([subjectId])
@@ -355,4 +362,181 @@ model Submission {
   @@index([studentId])
   @@index([status])
   @@map("submissions")
+}
+
+// Phase 6 — Quiz Engine.
+// Adds an authorable quiz system layered on the framework-agnostic
+// @belajargratis/quiz-engine package. A Quiz carries settings enforced across
+// the attempt lifecycle (time limit, attempts, passing score, randomization,
+// question pool, availability window, answer/explanation reveal). A teacher
+// keeps a private BankQuestion library (searchable/filterable by tag,
+// difficulty, subject, and topic). Questions are pulled into a quiz as a
+// quiz-local COPY snapshot (QuizQuestion) so later editing/deleting a bank
+// question never mutates a published quiz; sourceBankQuestionId keeps
+// provenance. Students take a quiz via QuizAttempt/QuizAnswer; scoring is done
+// entirely on the server by the engine, never trusted from the client.
+//
+// QuestionType values are kept identical (and in the same order) to the engine
+// union so the engine and database stay aligned. passingScore is stored as a
+// percentage (0-100) applied to the attempt's awarded/possible ratio.
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  MULTIPLE_SELECT
+  TRUE_FALSE
+  SHORT_ANSWER
+  FILL_IN_THE_BLANK
+  MATCHING
+  ORDERING
+  NUMERIC
+  IMAGE_CHOICE
+  POLL
+  RATING
+}
+
+enum QuizStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+model Quiz {
+  id                 String     @id @default(uuid())
+  teacherId          String
+  classId            String?
+  title              String
+  description        String?
+  status             QuizStatus @default(DRAFT)
+  timeLimitSeconds   Int?
+  maxAttempts        Int?
+  passingScore       Int?
+  randomizeQuestions Boolean    @default(false)
+  randomizeAnswers   Boolean    @default(false)
+  showExplanation    Boolean    @default(false)
+  showCorrectAnswer  Boolean    @default(false)
+  questionPoolSize   Int?
+  availableFrom      DateTime?
+  availableUntil     DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  teacher   User           @relation("QuizAuthor", fields: [teacherId], references: [id], onDelete: Cascade)
+  class     Class?         @relation(fields: [classId], references: [id], onDelete: SetNull)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([teacherId])
+  @@index([classId])
+  @@index([status])
+  @@map("quizzes")
+}
+
+model BankQuestion {
+  id         String              @id @default(uuid())
+  teacherId  String
+  subjectId  String?
+  topicId    String?
+  type       QuestionType
+  prompt     String
+  difficulty QuestionDifficulty?
+  tags       String[]
+  points     Int                 @default(1)
+  definition Json
+  archived   Boolean             @default(false)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  teacher       User           @relation("BankQuestionAuthor", fields: [teacherId], references: [id], onDelete: Cascade)
+  subject       Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topic         Topic?         @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  quizQuestions QuizQuestion[]
+
+  @@index([teacherId])
+  @@index([subjectId])
+  @@index([topicId])
+  @@index([type])
+  @@index([difficulty])
+  @@index([archived])
+  @@map("bank_questions")
+}
+
+model QuizQuestion {
+  id                   String       @id @default(uuid())
+  quizId               String
+  sourceBankQuestionId String?
+  type                 QuestionType
+  prompt               String
+  points               Int          @default(1)
+  definition           Json
+  position             Int          @default(0)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  quiz       Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  sourceBank BankQuestion? @relation(fields: [sourceBankQuestionId], references: [id], onDelete: SetNull)
+  answers    QuizAnswer[]
+
+  @@index([quizId])
+  @@index([sourceBankQuestionId])
+  @@map("quiz_questions")
+}
+
+model QuizAttempt {
+  id            String            @id @default(uuid())
+  quizId        String
+  studentId     String
+  status        QuizAttemptStatus @default(IN_PROGRESS)
+  attemptNumber Int
+  startedAt     DateTime          @default(now())
+  submittedAt   DateTime?
+  expiresAt     DateTime?
+  score         Int?
+  maxScore      Int?
+  passed        Boolean?
+  questionOrder String[]
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  quiz    Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  student User         @relation("QuizAttemptStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  answers QuizAnswer[]
+
+  @@unique([quizId, studentId, attemptNumber])
+  @@index([quizId])
+  @@index([studentId])
+  @@index([status])
+  @@map("quiz_attempts")
+}
+
+model QuizAnswer {
+  id             String   @id @default(uuid())
+  attemptId      String
+  quizQuestionId String
+  response       Json
+  pointsAwarded  Int?
+  pointsPossible Int?
+  isCorrect      Boolean?
+  scored         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  attempt      QuizAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  quizQuestion QuizQuestion @relation(fields: [quizQuestionId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, quizQuestionId])
+  @@index([attemptId])
+  @@index([quizQuestionId])
+  @@map("quiz_answers")
 }
