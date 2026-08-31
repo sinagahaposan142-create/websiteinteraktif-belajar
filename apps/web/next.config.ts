@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     "@belajargratis/auth",
     "@belajargratis/config",
     "@belajargratis/database",
+    "@belajargratis/gamification-engine",
     "@belajargratis/live-quiz",
     "@belajargratis/logger",
     "@belajargratis/quiz-engine",

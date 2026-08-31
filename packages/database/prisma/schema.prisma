@@ -53,6 +53,11 @@ model User {
   hostedLiveSessions     LiveQuizSession[]     @relation("LiveQuizHost")
   liveQuizParticipations LiveQuizParticipant[] @relation("LiveQuizParticipantUser")
 
+  gamificationProfile GamificationProfile?  @relation("GamificationProfileUser")
+  xpLedgerEntries     XpLedgerEntry[]       @relation("XpLedgerUser")
+  userBadges          UserBadge[]           @relation("UserBadgeUser")
+  userAchievements    UserAchievement[]     @relation("UserAchievementUser")
+
   @@index([role])
   @@map("users")
 }
@@ -163,11 +168,12 @@ model Class {
   name           String
   description    String?
   joinCode       String      @unique
-  status         ClassStatus @default(ACTIVE)
-  allowSelfLeave Boolean     @default(true)
-  teacherId      String
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  status             ClassStatus @default(ACTIVE)
+  allowSelfLeave     Boolean     @default(true)
+  leaderboardEnabled Boolean     @default(true)
+  teacherId          String
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
 
   teacher     User              @relation("ClassTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
   memberships ClassMembership[]
@@ -606,4 +612,132 @@ model LiveQuizParticipant {
   @@index([sessionId])
   @@index([userId])
   @@map("live_quiz_participants")
+}
+
+// Phase 8 — Gamification Engine.
+// Event-driven rewards computed by the pure @belajargratis/gamification-engine.
+// The XP ledger is the append-only source of truth for every XP/coin change;
+// its @@unique([userId, eventType, sourceId]) enforces duplicate-reward
+// prevention. GamificationProfile is a transactional aggregate so leaderboards
+// and reads do not re-sum the whole ledger.
+
+enum GamificationEventType {
+  ASSIGNMENT_COMPLETED
+  DAILY_LOGIN
+  LESSON_COMPLETED
+  PERFECT_SCORE
+  QUIZ_COMPLETED
+}
+
+model GamificationProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  totalXp         Int      @default(0)
+  coins           Int      @default(0)
+  level           Int      @default(1)
+  currentStreak   Int      @default(0)
+  longestStreak   Int      @default(0)
+  lastActivityDay String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user User @relation("GamificationProfileUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([totalXp])
+  @@map("gamification_profiles")
+}
+
+model XpLedgerEntry {
+  id        String                @id @default(uuid())
+  userId    String
+  eventType GamificationEventType
+  sourceId  String
+  xpDelta   Int
+  coinDelta Int                   @default(0)
+  createdAt DateTime              @default(now())
+
+  user User @relation("XpLedgerUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventType, sourceId])
+  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([eventType])
+  @@index([createdAt])
+  @@map("xp_ledger_entries")
+}
+
+model XpRuleConfig {
+  id        String                @id @default(uuid())
+  eventType GamificationEventType @unique
+  xp        Int
+  coins     Int                   @default(0)
+  enabled   Boolean               @default(true)
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  @@map("xp_rule_configs")
+}
+
+model Badge {
+  id                String                 @id @default(uuid())
+  code              String                 @unique
+  name              String
+  description       String?
+  requiredXp        Int?
+  requiredStreak    Int?
+  requiredEventType GamificationEventType?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  userBadges UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  id         String   @id @default(uuid())
+  userId     String
+  badgeId    String
+  unlockedAt DateTime @default(now())
+
+  user  User  @relation("UserBadgeUser", fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@index([userId])
+  @@index([badgeId])
+  @@map("user_badges")
+}
+
+model Achievement {
+  id          String                @id @default(uuid())
+  code        String                @unique
+  name        String
+  description String?
+  eventType   GamificationEventType
+  target      Int
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  userAchievements UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String    @id @default(uuid())
+  userId        String
+  achievementId String
+  progress      Int       @default(0)
+  unlockedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user        User        @relation("UserAchievementUser", fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+  @@index([achievementId])
+  @@map("user_achievements")
 }
