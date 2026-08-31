@@ -13,6 +13,7 @@
     "@belajargratis/auth": "*",
     "@belajargratis/config": "*",
     "@belajargratis/database": "*",
+    "@belajargratis/live-quiz": "*",
     "@belajargratis/shared-types": "*",
     "@belajargratis/ui": "*",
     "@belajargratis/utils": "*",
@@ -20,7 +21,8 @@
     "next": "16.3.3",
     "qrcode": "1.5.4",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "socket.io-client": "4.8.1"
   },
   "devDependencies": {
     "@types/qrcode": "1.5.5"

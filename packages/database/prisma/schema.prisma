@@ -50,6 +50,9 @@ model User {
   authoredBankQuestions BankQuestion[] @relation("BankQuestionAuthor")
   quizAttempts          QuizAttempt[]  @relation("QuizAttemptStudent")
 
+  hostedLiveSessions     LiveQuizSession[]     @relation("LiveQuizHost")
+  liveQuizParticipations LiveQuizParticipant[] @relation("LiveQuizParticipantUser")
+
   @@index([role])
   @@map("users")
 }
@@ -432,10 +435,11 @@ model Quiz {
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
 
-  teacher   User           @relation("QuizAuthor", fields: [teacherId], references: [id], onDelete: Cascade)
-  class     Class?         @relation(fields: [classId], references: [id], onDelete: SetNull)
-  questions QuizQuestion[]
-  attempts  QuizAttempt[]
+  teacher      User              @relation("QuizAuthor", fields: [teacherId], references: [id], onDelete: Cascade)
+  class        Class?            @relation(fields: [classId], references: [id], onDelete: SetNull)
+  questions    QuizQuestion[]
+  attempts     QuizAttempt[]
+  liveSessions LiveQuizSession[]
 
   @@index([teacherId])
   @@index([classId])
@@ -539,4 +543,67 @@ model QuizAnswer {
   @@index([attemptId])
   @@index([quizQuestionId])
   @@map("quiz_answers")
+}
+
+
+// Phase 7 — Real-time Live Quiz.
+// Adds a lightweight persistence record for a hosted live quiz session and its
+// participants. The AUTHORITATIVE live state (players, current question, timing,
+// running scores) lives in memory in the standalone Socket.IO service
+// (apps/realtime); these tables exist only to (a) reserve/track a unique game
+// PIN while a session is active and (b) persist the FINAL scoreboard when a
+// session finishes, so results survive after the in-memory session is gone.
+//
+// A participant may be an authenticated platform user (userId set) or an
+// anonymous PIN+nickname joiner (userId null) — anonymous join is the standard
+// live-quiz UX and the server never trusts client-sent identity or score.
+
+enum LiveSessionStatus {
+  LOBBY
+  ACTIVE
+  FINISHED
+}
+
+model LiveQuizSession {
+  id        String            @id @default(uuid())
+  quizId    String
+  hostId    String
+  // NOT @unique: a PIN is only unique among ACTIVE in-memory sessions (the
+  // SessionManager guarantees that). PINs recycle across finished sessions, so a
+  // unique constraint here would eventually reject a legitimate final-results
+  // write and silently drop a scoreboard. We keep a plain index for lookups.
+  pin       String
+  status    LiveSessionStatus @default(LOBBY)
+  startedAt DateTime?
+  endedAt   DateTime?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  quiz         Quiz                  @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  host         User                  @relation("LiveQuizHost", fields: [hostId], references: [id], onDelete: Cascade)
+  participants LiveQuizParticipant[]
+
+  @@index([quizId])
+  @@index([hostId])
+  @@index([status])
+  @@index([pin])
+  @@map("live_quiz_sessions")
+}
+
+model LiveQuizParticipant {
+  id         String   @id @default(uuid())
+  sessionId  String
+  userId     String?
+  nickname   String
+  finalScore Int      @default(0)
+  finalRank  Int?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  session LiveQuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User?           @relation("LiveQuizParticipantUser", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([sessionId])
+  @@index([userId])
+  @@map("live_quiz_participants")
 }
