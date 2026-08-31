@@ -1,0 +1,72 @@
+import type { Permission, Role, UserStatus } from "@belajargratis/shared-types";
+import { AppError } from "@belajargratis/utils";
+
+/**
+ * Single source of truth for the role-to-capability mapping. Authorization is
+ * expressed as permissions (+ optional resource ownership) so call sites never
+ * hard-code role names and the mapping can evolve in one place.
+ */
+export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  ADMIN: [
+    "account:read:self",
+    "account:update:self",
+    "user:read:any",
+    "user:manage:any",
+    "audit:read:any",
+    "role:assign:any",
+  ],
+  TEACHER: ["account:read:self", "account:update:self"],
+  STUDENT: ["account:read:self", "account:update:self"],
+  PARENT: ["account:read:self", "account:update:self"],
+};
+
+export interface AuthorizationSubject {
+  readonly id: string;
+  readonly role: Role;
+  readonly status: UserStatus;
+}
+
+export interface AuthorizationRequest {
+  readonly permission: Permission;
+  /**
+   * Owner of the resource being accessed. Required to satisfy `:self`
+   * permissions; ignored for `:any` permissions.
+   */
+  readonly resourceOwnerId?: string;
+}
+
+export function permissionsForRole(role: Role): readonly Permission[] {
+  return ROLE_PERMISSIONS[role];
+}
+
+export function roleHasPermission(role: Role, permission: Permission): boolean {
+  return ROLE_PERMISSIONS[role].includes(permission);
+}
+
+/**
+ * Pure predicate combining account status, role capability, and — for
+ * ownership-scoped (`:self`) permissions — resource ownership.
+ */
+export function can(subject: AuthorizationSubject, request: AuthorizationRequest): boolean {
+  if (subject.status !== "ACTIVE") {
+    return false;
+  }
+  if (!roleHasPermission(subject.role, request.permission)) {
+    return false;
+  }
+  if (request.permission.endsWith(":self")) {
+    return request.resourceOwnerId === undefined || request.resourceOwnerId === subject.id;
+  }
+  return true;
+}
+
+/** Throws a safe, exposable 403 {@link AppError} when {@link can} is false. */
+export function authorize(subject: AuthorizationSubject, request: AuthorizationRequest): void {
+  if (!can(subject, request)) {
+    throw new AppError("You do not have permission to perform this action.", {
+      code: "FORBIDDEN",
+      expose: true,
+      statusCode: 403,
+    });
+  }
+}
