@@ -10,6 +10,7 @@ export {
   CardTitle,
   type CardProps,
 } from "./card";
+export { BarChart, LineChart, type ChartDatum } from "./charts";
 export { Drawer, type DrawerProps } from "./drawer";
 export { Dropdown, DropdownItem, type DropdownProps } from "./dropdown";
 export { Input, type InputProps } from "./input";

@@ -23,6 +23,10 @@ export type UserStatus = (typeof USER_STATUSES)[number];
 export const PERMISSIONS = [
   "account:read:self",
   "account:update:self",
+  "analytics:read:admin",
+  "analytics:read:child",
+  "analytics:read:class",
+  "analytics:read:self",
   "assignment:manage:own",
   "assignment:read:member",
   "attempt:create:self",

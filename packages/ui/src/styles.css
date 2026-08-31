@@ -232,3 +232,18 @@
   .ui-toast,
   .ui-tooltip__content { animation: none !important; transition: none !important; }
 }
+
+.ui-chart-empty { display: grid; min-height: 8rem; place-items: center; padding: 1rem; border: 1px dashed var(--ui-color-border-strong); border-radius: var(--ui-radius-md); color: var(--ui-color-muted); font-size: 0.8rem; text-align: center; }
+.ui-bar-chart { display: flex; align-items: flex-end; gap: 0.5rem; min-height: 10rem; padding-top: 0.5rem; }
+.ui-bar-chart__col { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; gap: 0.35rem; min-width: 0; }
+.ui-bar-chart__track { display: flex; width: 100%; max-width: 3rem; height: 8rem; align-items: flex-end; }
+.ui-bar-chart__bar { width: 100%; min-height: 2px; border-radius: 0.4rem 0.4rem 0 0; background: linear-gradient(180deg, var(--ui-color-primary), color-mix(in srgb, var(--ui-color-primary) 55%, #9a87ff)); transition: height 300ms var(--ui-ease); }
+.ui-bar-chart__value { color: var(--ui-color-ink); font-size: 0.68rem; font-weight: 800; }
+.ui-bar-chart__label { max-width: 100%; overflow: hidden; color: var(--ui-color-muted); font-size: 0.62rem; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.ui-line-chart { display: grid; gap: 0.4rem; }
+.ui-line-chart svg { width: 100%; height: 8rem; }
+.ui-line-chart__axis { display: flex; justify-content: space-between; color: var(--ui-color-muted); font-size: 0.62rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-bar-chart__bar { transition: none !important; }
+}
