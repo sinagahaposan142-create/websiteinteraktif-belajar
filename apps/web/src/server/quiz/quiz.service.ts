@@ -14,6 +14,7 @@ import type {
 } from "@belajargratis/validation";
 
 import type { RequestContext } from "../auth/request-context";
+import { recordGamificationEvent } from "../gamification";
 import * as repository from "./quiz.repository";
 
 // --- DTOs ---------------------------------------------------------------
@@ -1035,7 +1036,36 @@ export async function submitAttempt(
     userAgent: context.userAgent,
   });
 
+  // Emit gamification events for this completion. The gamification engine owns
+  // all XP calculation server-side; the attempt id is the idempotency key so a
+  // resubmit or replay never double-rewards. Emission is best-effort: a
+  // gamification failure must never fail an otherwise-successful submission.
+  await emitQuizGamification(actor.id, attemptId, scorePercent);
+
   return buildResultDto(finalized, quiz, servedQuestions, answers);
+}
+
+/**
+ * Best-effort gamification emission for a completed quiz attempt. Always emits
+ * QUIZ_COMPLETED; additionally emits PERFECT_SCORE when the graded percentage is
+ * 100. Both use the attempt id as the idempotency source so replays are safe.
+ */
+async function emitQuizGamification(
+  userId: string,
+  attemptId: string,
+  scorePercent: number | null,
+): Promise<void> {
+  try {
+    await recordGamificationEvent(userId, "QUIZ_COMPLETED", attemptId, {
+      value: scorePercent ?? undefined,
+    });
+    if (scorePercent !== null && scorePercent >= 100) {
+      await recordGamificationEvent(userId, "PERFECT_SCORE", attemptId, { value: scorePercent });
+    }
+  } catch {
+    // Swallow: gamification is a downstream reward side effect, not part of the
+    // quiz submission contract.
+  }
 }
 
 /** Returns an attempt's result, honoring the reveal settings of the quiz. */

@@ -5,6 +5,7 @@ export {
   AssignmentStatus,
   ClassMembershipStatus,
   ClassStatus,
+  GamificationEventType,
   LessonSectionType,
   LiveSessionStatus,
   QuestionDifficulty,
@@ -17,12 +18,15 @@ export {
   UserStatus,
 } from "./generated/prisma/enums";
 export type {
+  Achievement,
   Assignment,
   AuditLog,
+  Badge,
   BankQuestion,
   Category,
   Class,
   ClassMembership,
+  GamificationProfile,
   Lesson,
   LessonProgress,
   LessonSection,
@@ -39,4 +43,8 @@ export type {
   Subject,
   Topic,
   User,
+  UserAchievement,
+  UserBadge,
+  XpLedgerEntry,
+  XpRuleConfig,
 } from "./generated/prisma/client";

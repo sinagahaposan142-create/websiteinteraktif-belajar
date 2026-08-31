@@ -34,6 +34,16 @@ export {
 } from "./class";
 export { paginationSchema, type PaginationInput } from "./common";
 export {
+  LEADERBOARD_PERIODS,
+  LEADERBOARD_SCOPES,
+  leaderboardQuerySchema,
+  toggleClassLeaderboardSchema,
+  updateXpRuleSchema,
+  type LeaderboardQueryInput,
+  type ToggleClassLeaderboardInput,
+  type UpdateXpRuleInput,
+} from "./gamification";
+export {
   addResourceSchema,
   addSectionSchema,
   createCategorySchema,
