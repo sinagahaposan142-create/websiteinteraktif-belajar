@@ -11,6 +11,13 @@ export {
   type UpdateAssignmentInput,
 } from "./assignment";
 export {
+  AI_GENERATABLE_QUESTION_TYPES,
+  acceptGeneratedQuestionSchema,
+  generateQuestionsSchema,
+  type AcceptGeneratedQuestionInput,
+  type GenerateQuestionsInput,
+} from "./ai";
+export {
   confirmPasswordResetSchema,
   loginSchema,
   registerSchema,

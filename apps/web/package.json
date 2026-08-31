@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@belajargratis/ai": "*",
     "@belajargratis/analytics": "*",
     "@belajargratis/api": "*",
     "@belajargratis/auth": "*",
