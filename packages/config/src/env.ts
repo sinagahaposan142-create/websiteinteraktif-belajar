@@ -38,9 +38,28 @@ export const databaseEnvSchema = z.object({
   DATABASE_URL: z.string().refine(isPostgreSqlUrl, "DATABASE_URL must be a valid PostgreSQL URL"),
 });
 
-export const serverEnvSchema = applicationEnvSchema.extend(databaseEnvSchema.shape);
+const booleanFromEnv = z
+  .union([z.boolean(), z.enum(["true", "false", "1", "0"])])
+  .transform((value) => value === true || value === "true" || value === "1");
+
+export const authEnvSchema = z.object({
+  SESSION_COOKIE_NAME: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_.-]{1,64}$/, "SESSION_COOKIE_NAME must be a valid cookie name")
+    .default("bg_session"),
+  SESSION_COOKIE_SECURE: booleanFromEnv.default(false),
+  SESSION_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(168),
+  SESSION_IDLE_REFRESH_HOURS: z.coerce.number().int().min(1).max(720).default(24),
+  PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1_440).default(60),
+});
+
+export const serverEnvSchema = applicationEnvSchema
+  .extend(databaseEnvSchema.shape)
+  .extend(authEnvSchema.shape);
 
 export type ApplicationEnv = z.infer<typeof applicationEnvSchema>;
+export type AuthEnv = z.infer<typeof authEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 export class EnvironmentValidationError extends Error {

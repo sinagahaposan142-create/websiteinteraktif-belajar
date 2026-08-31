@@ -1,5 +1,5 @@
 import { AppError } from "@belajargratis/utils";
-import { z } from "zod";
+import { type z } from "zod";
 
 import type { ApiErrorDetail } from "@belajargratis/shared-types";
 

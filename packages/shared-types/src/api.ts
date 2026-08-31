@@ -1,8 +1,11 @@
 export type ErrorCode =
   | "BAD_REQUEST"
+  | "CONFLICT"
   | "DATABASE_UNAVAILABLE"
+  | "FORBIDDEN"
   | "INTERNAL_ERROR"
   | "NOT_FOUND"
+  | "UNAUTHORIZED"
   | "VALIDATION_ERROR";
 
 export interface ApiMetadata {
