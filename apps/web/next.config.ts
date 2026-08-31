@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   // Native addon: keep it out of the bundler and load it from node_modules at runtime.
   serverExternalPackages: ["@node-rs/argon2"],
   transpilePackages: [
+    "@belajargratis/ai",
     "@belajargratis/analytics",
     "@belajargratis/api",
     "@belajargratis/auth",

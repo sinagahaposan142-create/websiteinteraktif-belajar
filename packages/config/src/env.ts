@@ -74,10 +74,26 @@ export const realtimeEnvSchema = applicationEnvSchema.extend(databaseEnvSchema.s
   REALTIME_PORT: z.coerce.number().int().min(1).max(65_535).default(4001),
 });
 
+/**
+ * AI provider configuration. Read ONLY on the server — the API key must never
+ * be exposed to the frontend (there is no NEXT_PUBLIC_* AI variable). When the
+ * provider is "mock" (the default) no key is required, so development works with
+ * no external service. A real provider requires AI_API_KEY to be set.
+ */
+export const aiEnvSchema = z.object({
+  AI_PROVIDER: z.enum(["mock", "openai"]).default("mock"),
+  AI_API_KEY: z.string().trim().default(""),
+  AI_MODEL: z.string().trim().default("gpt-4o-mini"),
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(120_000).default(30_000),
+  AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(600).default(10),
+});
+
 export const serverEnvSchema = applicationEnvSchema
   .extend(databaseEnvSchema.shape)
-  .extend(authEnvSchema.shape);
+  .extend(authEnvSchema.shape)
+  .extend(aiEnvSchema.shape);
 
+export type AiEnv = z.infer<typeof aiEnvSchema>;
 export type ApplicationEnv = z.infer<typeof applicationEnvSchema>;
 export type AuthEnv = z.infer<typeof authEnvSchema>;
 export type RealtimeEnv = z.infer<typeof realtimeEnvSchema>;

@@ -10,6 +10,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   ADMIN: [
     "account:read:self",
     "account:update:self",
+    "ai:generate:own",
+    "ai:recommend:self",
     "analytics:read:admin",
     "analytics:read:child",
     "analytics:read:class",
@@ -44,6 +46,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   TEACHER: [
     "account:read:self",
     "account:update:self",
+    "ai:generate:own",
+    "ai:recommend:self",
     "analytics:read:class",
     "analytics:read:self",
     "assignment:manage:own",
@@ -66,6 +70,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   STUDENT: [
     "account:read:self",
     "account:update:self",
+    "ai:recommend:self",
     "analytics:read:self",
     "assignment:read:member",
     "attempt:create:self",

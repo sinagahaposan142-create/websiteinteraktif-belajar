@@ -1,4 +1,5 @@
 export {
+  aiEnvSchema,
   applicationEnvSchema,
   authEnvSchema,
   databaseEnvSchema,
@@ -8,6 +9,7 @@ export {
   getServerEnv,
   realtimeEnvSchema,
   serverEnvSchema,
+  type AiEnv,
   type ApplicationEnv,
   type AuthEnv,
   type RealtimeEnv,
