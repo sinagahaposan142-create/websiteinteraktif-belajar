@@ -1,11 +1,15 @@
+import { ToastProvider } from "@belajargratis/ui";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import "./globals.css";
 
 export const metadata: Metadata = {
-  description: "Fondasi teknis platform pembelajaran interaktif BelajarGratis.",
-  title: "BelajarGratis",
+  description: "Platform pembelajaran interaktif untuk siswa, guru, orang tua, dan sekolah.",
+  title: {
+    default: "BelajarGratis",
+    template: "%s · BelajarGratis",
+  },
 };
 
 interface RootLayoutProps {
@@ -15,7 +19,7 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="id">
-      <body>{children}</body>
+      <body><ToastProvider>{children}</ToastProvider></body>
     </html>
   );
 }
