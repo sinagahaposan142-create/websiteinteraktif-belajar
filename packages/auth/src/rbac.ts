@@ -10,6 +10,10 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   ADMIN: [
     "account:read:self",
     "account:update:self",
+    "analytics:read:admin",
+    "analytics:read:child",
+    "analytics:read:class",
+    "analytics:read:self",
     "assignment:manage:own",
     "assignment:read:member",
     "attempt:read:self",
@@ -40,6 +44,8 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   TEACHER: [
     "account:read:self",
     "account:update:self",
+    "analytics:read:class",
+    "analytics:read:self",
     "assignment:manage:own",
     "assignment:read:member",
     "attempt:read:self",
@@ -60,6 +66,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   STUDENT: [
     "account:read:self",
     "account:update:self",
+    "analytics:read:self",
     "assignment:read:member",
     "attempt:create:self",
     "attempt:read:self",
@@ -74,7 +81,12 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "submission:read:self",
     "subject:read:any",
   ],
-  PARENT: ["account:read:self", "account:update:self"],
+  PARENT: [
+    "account:read:self",
+    "account:update:self",
+    "analytics:read:child",
+    "analytics:read:self",
+  ],
 };
 
 export interface AuthorizationSubject {

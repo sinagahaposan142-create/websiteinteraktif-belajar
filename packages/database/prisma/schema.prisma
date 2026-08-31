@@ -326,6 +326,8 @@ model LessonProgress {
   @@unique([lessonId, studentId])
   @@index([lessonId])
   @@index([studentId])
+  // Phase 9 analytics: completion-rate reads count completed progress per student.
+  @@index([studentId, completed])
   @@map("lesson_progress")
 }
 
@@ -370,6 +372,8 @@ model Submission {
   @@index([assignmentId])
   @@index([studentId])
   @@index([status])
+  // Phase 9 analytics: assignment-completion trend queries filter/sort by time.
+  @@index([submittedAt])
   @@map("submissions")
 }
 
@@ -527,6 +531,11 @@ model QuizAttempt {
   @@index([quizId])
   @@index([studentId])
   @@index([status])
+  // Phase 9 analytics: performance/score-history reads filter graded attempts by
+  // (quiz|student, status) and order performance trends by submission time.
+  @@index([quizId, status])
+  @@index([studentId, status])
+  @@index([submittedAt])
   @@map("quiz_attempts")
 }
 
