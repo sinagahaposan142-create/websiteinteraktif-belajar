@@ -39,6 +39,13 @@ model User {
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]           @relation("AuditLogActor")
 
+  taughtClasses       Class[]           @relation("ClassTeacher")
+  classMemberships    ClassMembership[] @relation("ClassStudent")
+  authoredLessons     Lesson[]          @relation("LessonTeacher")
+  lessonProgress      LessonProgress[]  @relation("LessonProgressStudent")
+  authoredAssignments Assignment[]      @relation("AssignmentTeacher")
+  submissions         Submission[]      @relation("SubmissionStudent")
+
   @@index([role])
   @@map("users")
 }
@@ -92,4 +99,260 @@ model AuditLog {
   @@index([action])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// Phase 5 — Core Learning System.
+// Adds classes (with student enrollment + human-friendly join codes for QR),
+// a Subject > Topic > Category taxonomy, lessons composed of ordered sections
+// and resources, per-student lesson progress, and assignments + submissions.
+// Quiz is modeled honestly as a deferred boundary: LessonSectionType and
+// ResourceType expose a QUIZ value as a referenced placeholder, but NO
+// quiz-taking engine is built here (that is a later milestone).
+
+enum ClassStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum ClassMembershipStatus {
+  ACTIVE
+  REMOVED
+  LEFT
+}
+
+enum LessonSectionType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  PDF
+  QUIZ
+  RESOURCE
+}
+
+enum ResourceType {
+  IMAGE
+  VIDEO
+  AUDIO
+  PDF
+  LINK
+  QUIZ
+}
+
+enum AssignmentStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  GRADED
+  RETURNED
+}
+
+model Class {
+  id             String      @id @default(uuid())
+  name           String
+  description    String?
+  joinCode       String      @unique
+  status         ClassStatus @default(ACTIVE)
+  allowSelfLeave Boolean     @default(true)
+  teacherId      String
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  teacher     User              @relation("ClassTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  memberships ClassMembership[]
+  lessons     Lesson[]
+  assignments Assignment[]
+
+  @@index([teacherId])
+  @@index([status])
+  @@map("classes")
+}
+
+model ClassMembership {
+  id        String                @id @default(uuid())
+  classId   String
+  studentId String
+  status    ClassMembershipStatus @default(ACTIVE)
+  joinedAt  DateTime              @default(now())
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  class   Class @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student User  @relation("ClassStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, studentId])
+  @@index([classId])
+  @@index([studentId])
+  @@index([status])
+  @@map("class_memberships")
+}
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topics Topic[]
+
+  @@map("subjects")
+}
+
+model Topic {
+  id          String   @id @default(uuid())
+  subjectId   String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  categories Category[]
+
+  @@unique([subjectId, name])
+  @@index([subjectId])
+  @@map("topics")
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  topicId     String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topic   Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@unique([topicId, name])
+  @@index([topicId])
+  @@map("categories")
+}
+
+model Lesson {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  classId     String
+  teacherId   String
+  categoryId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  class     Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacher   User             @relation("LessonTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  category  Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  sections  LessonSection[]
+  resources Resource[]       @relation("LessonResource")
+  progress  LessonProgress[]
+
+  @@index([classId])
+  @@index([teacherId])
+  @@index([categoryId])
+  @@map("lessons")
+}
+
+model LessonSection {
+  id        String            @id @default(uuid())
+  lessonId  String
+  type      LessonSectionType
+  title     String?
+  content   String?
+  position  Int               @default(0)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  lesson    Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  resources Resource[]
+
+  @@index([lessonId])
+  @@map("lesson_sections")
+}
+
+model Resource {
+  id          String       @id @default(uuid())
+  sectionId   String?
+  lessonId    String?
+  type        ResourceType
+  title       String?
+  url         String?
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  section LessonSection? @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  lesson  Lesson?        @relation("LessonResource", fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([sectionId])
+  @@index([lessonId])
+  @@map("resources")
+}
+
+model LessonProgress {
+  id           String    @id @default(uuid())
+  lessonId     String
+  studentId    String
+  completed    Boolean   @default(false)
+  completedAt  DateTime?
+  lastViewedAt DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  lesson  Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student User   @relation("LessonProgressStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, studentId])
+  @@index([lessonId])
+  @@index([studentId])
+  @@map("lesson_progress")
+}
+
+model Assignment {
+  id          String           @id @default(uuid())
+  title       String
+  description String?
+  classId     String
+  teacherId   String
+  status      AssignmentStatus @default(DRAFT)
+  scheduledAt DateTime?
+  dueAt       DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  class       Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  teacher     User         @relation("AssignmentTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  submissions Submission[]
+
+  @@index([classId])
+  @@index([teacherId])
+  @@index([status])
+  @@index([dueAt])
+  @@map("assignments")
+}
+
+model Submission {
+  id           String           @id @default(uuid())
+  assignmentId String
+  studentId    String
+  content      String?
+  status       SubmissionStatus @default(SUBMITTED)
+  submittedAt  DateTime         @default(now())
+  grade        String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation("SubmissionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([assignmentId])
+  @@index([studentId])
+  @@index([status])
+  @@map("submissions")
 }

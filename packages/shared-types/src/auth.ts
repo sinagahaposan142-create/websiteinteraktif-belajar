@@ -23,10 +23,23 @@ export type UserStatus = (typeof USER_STATUSES)[number];
 export const PERMISSIONS = [
   "account:read:self",
   "account:update:self",
-  "user:read:any",
-  "user:manage:any",
+  "assignment:manage:own",
+  "assignment:read:member",
   "audit:read:any",
+  "class:manage:own",
+  "class:read:member",
+  "enrollment:join",
+  "enrollment:manage:own",
+  "lesson:manage:own",
+  "lesson:progress:self",
+  "lesson:read:member",
   "role:assign:any",
+  "submission:create:self",
+  "submission:read:self",
+  "subject:manage:any",
+  "subject:read:any",
+  "user:manage:any",
+  "user:read:any",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
