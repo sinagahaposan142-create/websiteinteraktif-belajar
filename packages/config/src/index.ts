@@ -4,9 +4,12 @@ export {
   databaseEnvSchema,
   EnvironmentValidationError,
   getApplicationEnv,
+  getRealtimeEnv,
   getServerEnv,
+  realtimeEnvSchema,
   serverEnvSchema,
   type ApplicationEnv,
   type AuthEnv,
+  type RealtimeEnv,
   type ServerEnv,
 } from "./env";

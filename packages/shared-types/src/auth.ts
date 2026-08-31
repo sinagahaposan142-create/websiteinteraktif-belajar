@@ -35,6 +35,8 @@ export const PERMISSIONS = [
   "lesson:manage:own",
   "lesson:progress:self",
   "lesson:read:member",
+  "live-quiz:host:own",
+  "live-quiz:join",
   "question-bank:manage:own",
   "quiz:manage:own",
   "quiz:read:member",

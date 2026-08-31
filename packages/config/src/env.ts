@@ -54,12 +54,33 @@ export const authEnvSchema = z.object({
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().min(5).max(1_440).default(60),
 });
 
+/**
+ * Environment for the standalone real-time (Socket.IO) service, apps/realtime.
+ * It is validated separately from {@link serverEnvSchema} because that service
+ * is deployed on its own long-running Node host (NOT Vercel serverless) and
+ * needs its own port + CORS origin, while still reusing the same DATABASE_URL to
+ * load published quizzes and persist final results.
+ */
+export const realtimeEnvSchema = applicationEnvSchema.extend(databaseEnvSchema.shape).extend({
+  REALTIME_CORS_ORIGIN: z
+    .string()
+    .trim()
+    .default("")
+    .describe(
+      "Comma-separated allow-list of browser origins. Empty = fail-closed: only " +
+        "APP_URL is allowed. Set to * only to intentionally allow ANY origin.",
+    ),
+  REALTIME_HOST: z.string().trim().min(1).default("0.0.0.0"),
+  REALTIME_PORT: z.coerce.number().int().min(1).max(65_535).default(4001),
+});
+
 export const serverEnvSchema = applicationEnvSchema
   .extend(databaseEnvSchema.shape)
   .extend(authEnvSchema.shape);
 
 export type ApplicationEnv = z.infer<typeof applicationEnvSchema>;
 export type AuthEnv = z.infer<typeof authEnvSchema>;
+export type RealtimeEnv = z.infer<typeof realtimeEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 export class EnvironmentValidationError extends Error {
@@ -93,4 +114,8 @@ export function getApplicationEnv(input: NodeJS.ProcessEnv = process.env): Appli
 
 export function getServerEnv(input: NodeJS.ProcessEnv = process.env): ServerEnv {
   return parseEnvironment(serverEnvSchema, input);
+}
+
+export function getRealtimeEnv(input: NodeJS.ProcessEnv = process.env): RealtimeEnv {
+  return parseEnvironment(realtimeEnvSchema, input);
 }
