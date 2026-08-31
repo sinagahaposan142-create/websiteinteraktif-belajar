@@ -41,6 +41,22 @@ export {
 } from "./class";
 export { paginationSchema, type PaginationInput } from "./common";
 export {
+  addLibraryResourceSchema,
+  createFlashcardDeckSchema,
+  postAnnouncementSchema,
+  recordAttendanceSchema,
+  replyThreadSchema,
+  setFeatureFlagSchema,
+  startThreadSchema,
+  type AddLibraryResourceInput,
+  type CreateFlashcardDeckInput,
+  type PostAnnouncementInput,
+  type RecordAttendanceInput,
+  type ReplyThreadInput,
+  type SetFeatureFlagInput,
+  type StartThreadInput,
+} from "./ecosystem";
+export {
   LEADERBOARD_PERIODS,
   LEADERBOARD_SCOPES,
   leaderboardQuerySchema,

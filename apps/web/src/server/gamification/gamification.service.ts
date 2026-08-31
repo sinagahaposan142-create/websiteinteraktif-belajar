@@ -17,6 +17,7 @@ import type {
 } from "@belajargratis/validation";
 
 import type { RequestContext } from "../auth/request-context";
+import { notify } from "../notification";
 import * as repository from "./gamification.repository";
 
 export interface ProfileDto {
@@ -108,12 +109,48 @@ export async function recordGamificationEvent(
     return { duplicate: true, level: effects.levelBefore, totalXp: state.totalXp, xpAwarded: 0 };
   }
 
+  // Integration: a newly-unlocked badge/achievement produces a notification.
+  // Best-effort + idempotent (dedupe key), so it never breaks reward recording.
+  await emitUnlockNotifications(userId, effects);
+
   return {
     duplicate: false,
     level: outcome.level,
     totalXp: outcome.totalXp,
     xpAwarded: effects.xpAwarded,
   };
+}
+
+async function emitUnlockNotifications(
+  userId: string,
+  effects: { readonly unlockedBadges: readonly { badgeId: string }[]; readonly achievementProgress: readonly { achievementId: string; unlocked: boolean }[] },
+): Promise<void> {
+  try {
+    for (const badge of effects.unlockedBadges) {
+      await notify({
+        body: "You unlocked a new badge. Keep it up!",
+        dedupeKey: `badge:${badge.badgeId}`,
+        linkUrl: "/dashboard",
+        title: "Achievement unlocked",
+        type: "ACHIEVEMENT_UNLOCKED",
+        userId,
+      });
+    }
+    for (const achievement of effects.achievementProgress) {
+      if (achievement.unlocked) {
+        await notify({
+          body: "You completed an achievement!",
+          dedupeKey: `achievement:${achievement.achievementId}`,
+          linkUrl: "/dashboard",
+          title: "Achievement unlocked",
+          type: "ACHIEVEMENT_UNLOCKED",
+          userId,
+        });
+      }
+    }
+  } catch {
+    // Notifications are a non-critical side effect of reward recording.
+  }
 }
 
 /** A learner reads their own gamification profile (level/XP/coins/streak). */
