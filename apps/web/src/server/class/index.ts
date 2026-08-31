@@ -1,0 +1,16 @@
+export {
+  addStudent,
+  archiveClass,
+  createClass,
+  generateJoinQr,
+  joinClass,
+  leaveClass,
+  listMembers,
+  listOwnClasses,
+  regenerateJoinCode,
+  removeStudent,
+  updateClass,
+  type ClassDto,
+  type ClassMemberDto,
+  type JoinQrDto,
+} from "./class.service";
