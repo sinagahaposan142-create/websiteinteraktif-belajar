@@ -58,6 +58,13 @@ model User {
   userBadges          UserBadge[]           @relation("UserBadgeUser")
   userAchievements    UserAchievement[]     @relation("UserAchievementUser")
 
+  notifications      Notification[]      @relation("NotificationRecipient")
+  authoredAnnouncements Announcement[]   @relation("AnnouncementAuthor")
+  discussionPosts    DiscussionPost[]    @relation("DiscussionPostAuthor")
+  attendanceRecords  AttendanceRecord[]  @relation("AttendanceRecordStudent")
+  authoredResources  LibraryResource[]   @relation("LibraryResourceAuthor")
+  flashcardDecks     FlashcardDeck[]     @relation("FlashcardDeckOwner")
+
   @@index([role])
   @@map("users")
 }
@@ -181,6 +188,12 @@ model Class {
   assignments Assignment[]
   quizzes     Quiz[]
 
+  calendarEvents     CalendarEvent[]
+  announcements      Announcement[]
+  discussionThreads  DiscussionThread[]
+  libraryResources   LibraryResource[]
+  attendanceSessions AttendanceSession[]
+
   @@index([teacherId])
   @@index([status])
   @@map("classes")
@@ -212,8 +225,10 @@ model Subject {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  topics        Topic[]
-  bankQuestions BankQuestion[]
+  topics           Topic[]
+  bankQuestions    BankQuestion[]
+  libraryResources LibraryResource[]
+  flashcardDecks   FlashcardDeck[]
 
   @@map("subjects")
 }
@@ -226,9 +241,11 @@ model Topic {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  subject       Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-  categories    Category[]
-  bankQuestions BankQuestion[]
+  subject          Subject           @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  categories       Category[]
+  bankQuestions    BankQuestion[]
+  libraryResources LibraryResource[]
+  flashcardDecks   FlashcardDeck[]
 
   @@unique([subjectId, name])
   @@index([subjectId])
@@ -749,4 +766,231 @@ model UserAchievement {
   @@index([userId])
   @@index([achievementId])
   @@map("user_achievements")
+}
+
+// Phase 11 — Platform Ecosystem.
+// Supporting features that INTEGRATE with the existing domains rather than
+// standing alone: assignment creation seeds a CalendarEvent; quiz/assignment
+// deadlines and achievement unlocks create Notifications; attendance feeds the
+// parent view; announcements/discussions are class-scoped; the resource library
+// and flashcards reuse subject/topic taxonomy; feature flags gate rollout; audit
+// logs (Phase 3 AuditLog) get an admin read surface. Reports and import/export
+// are computed/served over existing data (no new tables required).
+
+enum NotificationType {
+  ANNOUNCEMENT
+  ASSIGNMENT_DUE
+  QUIZ_DUE
+  ACHIEVEMENT_UNLOCKED
+  DISCUSSION_REPLY
+  GENERIC
+}
+
+enum CalendarEventType {
+  ASSIGNMENT
+  QUIZ
+  ANNOUNCEMENT
+  CUSTOM
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String
+  type        NotificationType @default(GENERIC)
+  title       String
+  body        String?
+  linkUrl     String?
+  // Idempotency key so an integration hook (e.g. "assignment X due") never
+  // creates duplicate notifications for the same user + source event.
+  dedupeKey   String?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  user User @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId])
+  @@index([userId, readAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model CalendarEvent {
+  id        String            @id @default(uuid())
+  classId   String?
+  type      CalendarEventType @default(CUSTOM)
+  title     String
+  startAt   DateTime
+  endAt     DateTime?
+  // Provenance of an auto-generated event (e.g. the assignment id) so the same
+  // source never seeds two events.
+  sourceType String?
+  sourceId   String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  class Class? @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceType, sourceId])
+  @@index([classId])
+  @@index([startAt])
+  @@map("calendar_events")
+}
+
+model Announcement {
+  id        String   @id @default(uuid())
+  classId   String?
+  authorId  String
+  title     String
+  body      String
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  class  Class? @relation(fields: [classId], references: [id], onDelete: Cascade)
+  author User   @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([classId])
+  @@index([authorId])
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+model DiscussionThread {
+  id        String   @id @default(uuid())
+  classId   String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  class Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  posts DiscussionPost[]
+
+  @@index([classId])
+  @@map("discussion_threads")
+}
+
+model DiscussionPost {
+  id        String   @id @default(uuid())
+  threadId  String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  thread DiscussionThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  author User             @relation("DiscussionPostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([threadId])
+  @@index([authorId])
+  @@map("discussion_posts")
+}
+
+model LibraryResource {
+  id          String   @id @default(uuid())
+  authorId    String
+  classId     String?
+  subjectId   String?
+  topicId     String?
+  title       String
+  description String?
+  url         String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  author  User     @relation("LibraryResourceAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  class   Class?   @relation(fields: [classId], references: [id], onDelete: SetNull)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topic   Topic?   @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([authorId])
+  @@index([classId])
+  @@index([subjectId])
+  @@index([topicId])
+  @@map("library_resources")
+}
+
+model FlashcardDeck {
+  id          String   @id @default(uuid())
+  ownerId     String
+  subjectId   String?
+  topicId     String?
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner   User        @relation("FlashcardDeckOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  subject Subject?    @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  topic   Topic?      @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  cards   Flashcard[]
+
+  @@index([ownerId])
+  @@index([subjectId])
+  @@index([topicId])
+  @@map("flashcard_decks")
+}
+
+model Flashcard {
+  id       String @id @default(uuid())
+  deckId   String
+  front    String
+  back     String
+  position Int    @default(0)
+
+  deck FlashcardDeck @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  @@index([deckId])
+  @@map("flashcards")
+}
+
+model AttendanceSession {
+  id        String   @id @default(uuid())
+  classId   String
+  date      DateTime
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  class   Class              @relation(fields: [classId], references: [id], onDelete: Cascade)
+  records AttendanceRecord[]
+
+  @@unique([classId, date])
+  @@index([classId])
+  @@index([date])
+  @@map("attendance_sessions")
+}
+
+model AttendanceRecord {
+  id        String           @id @default(uuid())
+  sessionId String
+  studentId String
+  status    AttendanceStatus @default(PRESENT)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  session AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student User              @relation("AttendanceRecordStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@index([sessionId])
+  @@index([studentId])
+  @@map("attendance_records")
+}
+
+model FeatureFlag {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  description String?
+  enabled     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("feature_flags")
 }

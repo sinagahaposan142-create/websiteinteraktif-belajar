@@ -9,6 +9,9 @@ import type {
 } from "@belajargratis/validation";
 
 import type { RequestContext } from "../auth/request-context";
+import { syncSourcedEvent } from "../calendar";
+import { listActiveMembers } from "../class/class.repository";
+import { notifyMany } from "../notification";
 import * as repository from "./assignment.repository";
 
 export interface AssignmentDto {
@@ -126,6 +129,45 @@ async function assertActiveMember(classId: string, actor: AuthenticatedUser): Pr
 }
 
 /**
+ * Cross-feature integration for an assignment: mirror it onto the calendar and,
+ * when it has a deadline, notify active class members. Both are idempotent
+ * (calendar by source id, notifications by dedupe key) and best-effort — an
+ * integration failure must never fail the assignment mutation itself.
+ */
+async function syncAssignmentIntegrations(record: repository.AssignmentRecord): Promise<void> {
+  try {
+    if (record.dueAt) {
+      await syncSourcedEvent({
+        classId: record.classId,
+        endAt: record.dueAt,
+        sourceId: record.id,
+        sourceType: "assignment",
+        startAt: record.dueAt,
+        title: `Assignment due: ${record.title}`,
+        type: "ASSIGNMENT",
+      });
+    }
+    // Only published/scheduled assignments are visible to students, so only
+    // then do we notify. DRAFT stays private to the teacher.
+    if (record.dueAt && record.status !== "DRAFT") {
+      const members = await listActiveMembers(record.classId);
+      await notifyMany(
+        members.map((member) => member.studentId),
+        {
+          body: `Deadline: ${record.dueAt.toISOString()}`,
+          dedupeKey: `assignment-due:${record.id}`,
+          linkUrl: `/dashboard/assignments/${record.id}`,
+          title: `Assignment due soon: ${record.title}`,
+          type: "ASSIGNMENT_DUE",
+        },
+      );
+    }
+  } catch {
+    // Integrations are non-critical side effects.
+  }
+}
+
+/**
  * Teacher creates an assignment inside a class they own. "Assign to class" is
  * inherent to creation: the assignment is bound to `classId` from the start, so
  * assigning == creating (and later publishing) within the owned class.
@@ -155,6 +197,8 @@ export async function createAssignment(
     targetType: "assignment",
     userAgent: context.userAgent,
   });
+
+  await syncAssignmentIntegrations(record);
 
   return toAssignmentDto(record);
 }
@@ -236,6 +280,8 @@ export async function publishAssignment(
     targetType: "assignment",
     userAgent: context.userAgent,
   });
+
+  await syncAssignmentIntegrations(record);
 
   return toAssignmentDto(record);
 }
